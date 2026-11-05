@@ -1,0 +1,56 @@
+# Qt Creator / qmake 生成文件
+*~
+*.autosave
+*.a
+*.core
+*.moc
+*.o
+*.obj
+*.orig
+*.rej
+*.so
+*.so.*
+*_pch.h.cpp
+*_resource.rc
+*.qm
+.#*
+*.*#
+core
+!core/
+tags
+.DS_Store
+.directory
+*.debug
+Makefile*
+*.prl
+*.app
+moc_*.cpp
+ui_*.h
+qrc_*.cpp
+Thumbs.db
+*.res
+*.rc
+/.qmake.cache
+/.qmake.stash
+
+# Qt Creator 本地配置
+*.pro.user*
+*.qbs.user*
+CMakeLists.txt.user*
+
+# 编译输出目录
+/build*/
+/.qtcreator/
+.moc/
+.obj/
+.pch/
+.rcc/
+.uic/
+
+# 可执行文件
+*.dll
+*.exe
+*.pdb
+*.ilk
+# 临时探针工程
+test2_test.pro
