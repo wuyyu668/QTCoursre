@@ -49,6 +49,12 @@ PatientPage::PatientPage(QWidget *parent)
     ui->tableView->setItemDelegateForColumn(ColSex, m_sexDelegate);
 
     ui->tableView->setModel(m_model);
+    ui->tableView->setAlternatingRowColors(true);
+    ui->tableView->setSelectionBehavior(QAbstractItemView::SelectRows);
+    ui->tableView->verticalHeader()->setDefaultSectionSize(32);
+    ui->tableView->verticalHeader()->setVisible(false);
+    ui->tableView->horizontalHeader()->setFixedHeight(36);
+    ui->tableView->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     ui->tableView->horizontalHeader()->setStretchLastSection(true);
     ui->tableView->horizontalHeader()->setDefaultSectionSize(100);
     ui->tableView->setColumnWidth(ColIdCard, 190);
@@ -125,7 +131,7 @@ void PatientPage::buildToolBar()
     ui->layoutMain->insertWidget(0, toolBar);
 
     m_summaryLabel = new QLabel(this);
-    m_summaryLabel->setStyleSheet(QStringLiteral("color:#4a5568;padding:2px 4px;"));
+    m_summaryLabel->setObjectName(QStringLiteral("summaryLabel"));
     ui->layoutMain->addWidget(m_summaryLabel);
 }
 

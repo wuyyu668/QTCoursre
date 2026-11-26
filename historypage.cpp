@@ -16,18 +16,22 @@ HistoryPage::HistoryPage(QWidget *parent)
     : QWidget(parent)
 {
     QVBoxLayout *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(10, 8, 10, 10);
-    layout->setSpacing(6);
+    layout->setContentsMargins(20, 18, 20, 16);
+    layout->setSpacing(10);
 
     QLabel *hint = new QLabel(
         QStringLiteral("登录、退出、增删改患者都会写入 History 表，这里按时间倒序显示最近的操作。"),
         this);
-    hint->setStyleSheet(QStringLiteral("color:#4a5568;"));
+    hint->setObjectName(QStringLiteral("hintLabel"));
     layout->addWidget(hint);
 
     m_view = new QTableView(this);
     m_view->setAlternatingRowColors(true);
     m_view->setSelectionBehavior(QAbstractItemView::SelectRows);
+    m_view->verticalHeader()->setDefaultSectionSize(32);
+    m_view->verticalHeader()->setVisible(false);
+    m_view->horizontalHeader()->setFixedHeight(36);
+    m_view->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     m_view->horizontalHeader()->setStretchLastSection(true);
     layout->addWidget(m_view, 1);
 
@@ -37,6 +41,8 @@ HistoryPage::HistoryPage(QWidget *parent)
     QHBoxLayout *buttons = new QHBoxLayout;
     buttons->addStretch();
     QPushButton *refreshButton = new QPushButton(QStringLiteral("刷新"), this);
+    refreshButton->setMinimumHeight(32);
+    refreshButton->setCursor(Qt::PointingHandCursor);
     buttons->addWidget(refreshButton);
     layout->addLayout(buttons);
 

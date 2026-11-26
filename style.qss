@@ -1,0 +1,345 @@
+/* 医院诊疗系统 · 全局样式表
+   浅色卡片风格：白底内容区 + 克制的蓝色主色 + 统一圆角与留白 */
+
+QMainWindow {
+    background: #f2f4f8;
+}
+
+QDialog {
+    background: #ffffff;
+}
+
+QWidget {
+    font-family: "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI";
+    font-size: 10pt;
+    color: #1f2937;
+}
+
+/* ---------- 顶部标题栏 ---------- */
+#headerBar {
+    background: #ffffff;
+    border-bottom: 1px solid #e4e8f0;
+}
+
+#titleLabel {
+    font-size: 12pt;
+    font-weight: 600;
+    color: #111827;
+}
+
+#devLabel {
+    color: #8a94a6;
+    font-size: 9pt;
+}
+
+QPushButton#backButton {
+    border: none;
+    background: transparent;
+    color: #6b7280;
+    font-size: 15pt;
+    border-radius: 6px;
+}
+
+QPushButton#backButton:hover {
+    background: #eef2ff;
+    color: #2f6fed;
+}
+
+/* ---------- 普通按钮 ---------- */
+QPushButton {
+    background: #ffffff;
+    border: 1px solid #dfe4ee;
+    border-radius: 6px;
+    padding: 6px 14px;
+    color: #374151;
+}
+
+QPushButton:hover {
+    border-color: #b9c6e2;
+    background: #f8faff;
+    color: #2f6fed;
+}
+
+QPushButton:pressed {
+    background: #eef2fb;
+}
+
+QPushButton:disabled {
+    color: #b0b7c3;
+    background: #f5f6fa;
+    border-color: #eceff5;
+}
+
+/* 主操作按钮：蓝底白字 */
+QPushButton#primaryButton,
+QPushButton#btnLogin {
+    background: #2f6fed;
+    border: 1px solid #2f6fed;
+    color: #ffffff;
+    font-weight: 600;
+    padding: 8px 20px;
+    border-radius: 8px;
+}
+
+QPushButton#primaryButton:hover,
+QPushButton#btnLogin:hover {
+    background: #245fd4;
+    border-color: #245fd4;
+    color: #ffffff;
+}
+
+QPushButton#primaryButton:pressed,
+QPushButton#btnLogin:pressed {
+    background: #1e52bb;
+}
+
+QPushButton#primaryButton:disabled,
+QPushButton#btnLogin:disabled {
+    background: #b8ccf7;
+    border-color: #b8ccf7;
+    color: #ffffff;
+}
+
+QPushButton#dangerButton {
+    color: #b42318;
+    border-color: #f0c8c3;
+}
+
+QPushButton#dangerButton:hover {
+    background: #fdf3f2;
+    border-color: #e9a79e;
+    color: #b42318;
+}
+
+/* ---------- 登录页 ---------- */
+#labelTitle {
+    font-size: 20pt;
+    font-weight: 600;
+    color: #111827;
+}
+
+#labelSubtitle {
+    font-size: 10pt;
+    color: #8a94a6;
+}
+
+#btnRegister {
+    padding: 8px 18px;
+    border-radius: 8px;
+}
+
+/* ---------- 欢迎页 ---------- */
+#greetingLabel {
+    font-size: 24pt;
+    font-weight: 600;
+    color: #111827;
+}
+
+#roleLabel {
+    color: #7b8494;
+    font-size: 10pt;
+}
+
+QPushButton#entryButton {
+    background: #ffffff;
+    border: 1px solid #e4e8f0;
+    border-radius: 12px;
+    font-size: 15pt;
+    color: #1f2937;
+}
+
+QPushButton#entryButton:hover {
+    border-color: #2f6fed;
+    color: #2f6fed;
+    background: #f7faff;
+}
+
+QPushButton#entryButton:pressed {
+    background: #eef4ff;
+}
+
+QPushButton#entryButton:disabled {
+    color: #c1c7d2;
+    background: #f7f8fc;
+    border-color: #eceff5;
+}
+
+QPushButton#historyButton {
+    border: 1px solid #dfe4ee;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #4b5563;
+    padding: 6px 14px;
+}
+
+QPushButton#historyButton:hover {
+    border-color: #b9c6e2;
+    color: #2f6fed;
+}
+
+/* ---------- 输入类控件 ---------- */
+QLineEdit,
+QComboBox,
+QDateEdit,
+QSpinBox,
+QDoubleSpinBox {
+    background: #ffffff;
+    border: 1px solid #dfe4ee;
+    border-radius: 6px;
+    padding: 6px 9px;
+    selection-background-color: #dbe7ff;
+    selection-color: #1a4ed8;
+}
+
+QLineEdit:focus,
+QComboBox:focus,
+QDateEdit:focus,
+QSpinBox:focus,
+QDoubleSpinBox:focus {
+    border-color: #2f6fed;
+}
+
+QLineEdit:disabled {
+    background: #f4f6fa;
+    color: #9aa3b2;
+}
+
+QComboBox::drop-down {
+    border: none;
+    width: 20px;
+}
+
+QComboBox QAbstractItemView {
+    border: 1px solid #dfe4ee;
+    background: #ffffff;
+    selection-background-color: #e8f0fe;
+    selection-color: #1a4ed8;
+    outline: none;
+}
+
+QDateEdit::drop-down {
+    border: none;
+    width: 20px;
+}
+
+/* ---------- 表格 ---------- */
+QTableView {
+    background: #ffffff;
+    border: 1px solid #e4e8f0;
+    border-radius: 8px;
+    gridline-color: #e9edf5;
+    selection-background-color: #e8f0fe;
+    selection-color: #1a4ed8;
+    alternate-background-color: #fafbfe;
+}
+
+QHeaderView::section {
+    background: #f5f7fb;
+    color: #3f4a5a;
+    border: none;
+    border-bottom: 1px solid #e4e8f0;
+    border-right: 1px solid #f2f4f9;
+    padding: 7px 6px;
+    font-weight: 600;
+}
+
+QTableCornerButton::section {
+    background: #f8fafc;
+    border: none;
+}
+
+/* ---------- 工具栏 ---------- */
+QToolBar {
+    background: transparent;
+    border: none;
+    spacing: 6px;
+    padding: 2px 0;
+}
+
+QToolButton {
+    background: #ffffff;
+    border: 1px solid #dfe4ee;
+    border-radius: 6px;
+    padding: 5px 11px;
+    color: #374151;
+}
+
+QToolButton:hover {
+    border-color: #b9c6e2;
+    color: #2f6fed;
+    background: #f8faff;
+}
+
+QToolButton:pressed {
+    background: #eef2fb;
+}
+
+/* ---------- 状态栏 / 滚动条 / 提示文字 ---------- */
+QStatusBar {
+    background: #ffffff;
+    border-top: 1px solid #e4e8f0;
+    color: #7b8494;
+}
+
+QScrollBar:vertical {
+    background: transparent;
+    width: 10px;
+    margin: 2px;
+}
+
+QScrollBar::handle:vertical {
+    background: #d5dbe7;
+    border-radius: 5px;
+    min-height: 28px;
+}
+
+QScrollBar::handle:vertical:hover {
+    background: #b9c4d8;
+}
+
+QScrollBar::add-line:vertical,
+QScrollBar::sub-line:vertical {
+    height: 0;
+}
+
+QScrollBar:horizontal {
+    background: transparent;
+    height: 10px;
+    margin: 2px;
+}
+
+QScrollBar::handle:horizontal {
+    background: #d5dbe7;
+    border-radius: 5px;
+    min-width: 28px;
+}
+
+QScrollBar::add-line:horizontal,
+QScrollBar::sub-line:horizontal {
+    width: 0;
+}
+
+#hintLabel {
+    color: #7b8494;
+    font-size: 9.5pt;
+}
+
+#summaryLabel {
+    color: #6b7280;
+    padding: 4px 2px;
+}
+
+/* 登录页标题下的技术栈说明 */
+#labelSubtitle {
+    font-size: 9.5pt;
+    color: #8a94a6;
+}
+
+/* 对话框里的说明条：淡蓝灰，比纯文字的提示更醒目一点 */
+#noticeLabel {
+    color: #4a5a75;
+    background: #eef3fb;
+    border: 1px solid #d7e2f2;
+    border-radius: 6px;
+    padding: 7px 10px;
+}

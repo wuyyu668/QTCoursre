@@ -1,6 +1,8 @@
 #include "mainwindow.h"
 
 #include <QApplication>
+#include <QFile>
+#include <QFont>
 #include <QMessageBox>
 #include <QSqlDatabase>
 #include <QTimer>
@@ -10,6 +12,15 @@ int main(int argc, char *argv[])
     QApplication a(argc, argv);
     QApplication::setApplicationName(QStringLiteral("医院诊疗系统"));
     QApplication::setOrganizationName(QStringLiteral("DGUT"));
+
+    // 全局字体与样式表：界面统一成浅色卡片风格，各页面不再各写一套颜色
+    QFont appFont(QStringLiteral("Microsoft YaHei UI"));
+    appFont.setPointSize(10);
+    QApplication::setFont(appFont);
+
+    QFile qssFile(QStringLiteral(":/style.qss"));
+    if (qssFile.open(QIODevice::ReadOnly | QIODevice::Text))
+        a.setStyleSheet(QString::fromUtf8(qssFile.readAll()));
 
     // 驱动没加载就不必继续往下走，先把原因告诉用户
     if (!QSqlDatabase::isDriverAvailable(QStringLiteral("QSQLITE"))) {

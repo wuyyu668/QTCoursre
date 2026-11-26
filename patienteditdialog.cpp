@@ -13,6 +13,16 @@ PatientEditDialog::PatientEditDialog(QWidget *parent)
 {
     ui->setupUi(this);
 
+    // 主操作按钮蓝色、取消按钮浅色，与全局样式表里的用法保持一致
+    ui->btnSave->setObjectName(QStringLiteral("primaryButton"));
+    ui->btnSave->setMinimumHeight(32);
+    ui->btnCancel->setMinimumHeight(32);
+    ui->labelHint->setObjectName(QStringLiteral("noticeLabel"));
+
+    // 身高、体重用普通输入即可：样式表下 spin 的上下小按钮会画歪，索性去掉
+    ui->spinHeight->setButtonSymbols(QAbstractSpinBox::NoButtons);
+    ui->spinWeight->setButtonSymbols(QAbstractSpinBox::NoButtons);
+
     connect(ui->btnSave, &QPushButton::clicked, this, &PatientEditDialog::onSaveClicked);
     connect(ui->btnCancel, &QPushButton::clicked, this, &PatientEditDialog::onCancelClicked);
 
