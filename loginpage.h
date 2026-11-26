@@ -20,7 +20,8 @@ public:
     void setDatabaseAvailable(bool available);
 
 signals:
-    void loginSucceeded(const QString &userId, const QString &userName);
+    // 登录成功后把用户编号、姓名和角色一起交出去，主窗口按角色决定能看到哪些入口
+    void loginSucceeded(const QString &userId, const QString &userName, const QString &role);
 
 private slots:
     void onLoginClicked();

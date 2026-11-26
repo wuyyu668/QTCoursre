@@ -18,6 +18,7 @@ SOURCES += \
     patientpage.cpp \
     patienteditdialog.cpp \
     doctorpage.cpp \
+    doctoreditdialog.cpp \
     departmentpage.cpp \
     historypage.cpp \
     sexdelegate.cpp
@@ -30,6 +31,7 @@ HEADERS += \
     patientpage.h \
     patienteditdialog.h \
     doctorpage.h \
+    doctoreditdialog.h \
     departmentpage.h \
     historypage.h \
     sexdelegate.h

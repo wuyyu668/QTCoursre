@@ -27,7 +27,7 @@ public:
     void captureForReport(const QString &outDir);
 
 private slots:
-    void onLoginSucceeded(const QString &userId, const QString &userName);
+    void onLoginSucceeded(const QString &userId, const QString &userName, const QString &role);
     void showPatientPage();
     void showDoctorPage();
     void showDepartmentPage();
@@ -37,6 +37,8 @@ private slots:
 private:
     void buildUi();
     void switchPage(int index, const QString &title, bool showBack);
+    // 医生账号只能进患者管理，管理类页面统一在这里拦一次
+    bool requireAdmin(const QString &pageName);
 
     QStackedWidget *m_stack = nullptr;
     QLabel *m_titleLabel = nullptr;
@@ -51,6 +53,7 @@ private:
 
     QString m_currentUserId;
     QString m_currentUserName;
+    QString m_currentRole = QStringLiteral("doctor");
 };
 
 #endif // MAINWINDOW_H

@@ -71,7 +71,7 @@ MainWindow::~MainWindow() = default;
 void MainWindow::buildUi()
 {
     setWindowTitle(QStringLiteral("医院诊疗系统"));
-    resize(1180, 660);
+    resize(1220, 720);
 
     QWidget *central = new QWidget(this);
     QVBoxLayout *rootLayout = new QVBoxLayout(central);
@@ -81,29 +81,26 @@ void MainWindow::buildUi()
     // —— 顶部标题栏：返回、标题、开发者信息 ——
     QWidget *header = new QWidget(central);
     header->setObjectName(QStringLiteral("headerBar"));
-    header->setFixedHeight(46);
-    header->setStyleSheet(QStringLiteral("#headerBar{background:#eef2f7;border-bottom:1px solid #d5dde8;}"));
+    header->setFixedHeight(52);
 
     QHBoxLayout *headerLayout = new QHBoxLayout(header);
-    headerLayout->setContentsMargins(8, 4, 26, 4);
+    headerLayout->setContentsMargins(10, 6, 28, 6);
 
     m_backButton = new QPushButton(QStringLiteral("‹"), header);
+    m_backButton->setObjectName(QStringLiteral("backButton"));
     m_backButton->setFixedSize(34, 30);
     m_backButton->setFlat(true);
     m_backButton->setToolTip(QStringLiteral("返回欢迎页"));
     connect(m_backButton, &QPushButton::clicked, this, &MainWindow::goBack);
 
     m_titleLabel = new QLabel(header);
+    m_titleLabel->setObjectName(QStringLiteral("titleLabel"));
     m_titleLabel->setAlignment(Qt::AlignCenter);
-    QFont titleFont = m_titleLabel->font();
-    titleFont.setPointSize(12);
-    titleFont.setBold(true);
-    m_titleLabel->setFont(titleFont);
 
     // 开发者信息：学号 + 姓名，放在标题栏右侧
     QLabel *devLabel = new QLabel(QStringLiteral("开发者：袁潮城　学号：2024414290240"), header);
+    devLabel->setObjectName(QStringLiteral("devLabel"));
     devLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    devLabel->setStyleSheet(QStringLiteral("color:#4a5568;"));
 
     headerLayout->addWidget(m_backButton);
     headerLayout->addStretch();
@@ -145,13 +142,29 @@ void MainWindow::switchPage(int index, const QString &title, bool showBack)
     m_stack->setCurrentIndex(index);
 }
 
-void MainWindow::onLoginSucceeded(const QString &userId, const QString &userName)
+void MainWindow::onLoginSucceeded(const QString &userId, const QString &userName, const QString &role)
 {
     m_currentUserId = userId;
     m_currentUserName = userName;
-    DbHelper::instance().logEvent(userId, QStringLiteral("登录系统"));
+    m_currentRole = role;
+
+    DbHelper::instance().logEvent(
+        userId, role == QStringLiteral("admin") ? QStringLiteral("登录系统（管理员）")
+                                                : QStringLiteral("登录系统（医生）"));
     m_welcomePage->setUserName(userName);
+    m_welcomePage->setRole(role);
     switchPage(WelcomeIndex, QStringLiteral("欢迎"), false);
+}
+
+bool MainWindow::requireAdmin(const QString &pageName)
+{
+    if (m_currentRole == QStringLiteral("admin"))
+        return true;
+
+    QMessageBox::warning(this, QStringLiteral("权限不足"),
+                         QStringLiteral("当前登录账号是医生身份，不能进入%1。").arg(pageName));
+    switchPage(WelcomeIndex, QStringLiteral("欢迎"), false);
+    return false;
 }
 
 void MainWindow::showPatientPage()
@@ -163,18 +176,26 @@ void MainWindow::showPatientPage()
 
 void MainWindow::showDoctorPage()
 {
+    if (!requireAdmin(QStringLiteral("医生管理")))
+        return;
+    m_doctorPage->setCurrentUser(m_currentUserId);
     m_doctorPage->refresh();
     switchPage(DoctorIndex, QStringLiteral("医生管理"), true);
 }
 
 void MainWindow::showDepartmentPage()
 {
+    if (!requireAdmin(QStringLiteral("科室管理")))
+        return;
+    m_departmentPage->setCurrentUser(m_currentUserId);
     m_departmentPage->refresh();
     switchPage(DepartmentIndex, QStringLiteral("科室管理"), true);
 }
 
 void MainWindow::showHistoryPage()
 {
+    if (!requireAdmin(QStringLiteral("操作记录")))
+        return;
     m_historyPage->refresh();
     switchPage(HistoryIndex, QStringLiteral("操作记录"), true);
 }
@@ -262,6 +283,16 @@ void MainWindow::captureForReport(const QString &outDir)
     showHistoryPage();
     QApplication::processEvents();
     grab().save(outDir + QStringLiteral("/08_history.png"));
+
+    // 换成医生账号再登录一次，拍医生身份的欢迎页：只剩患者管理一个入口
+    switchPage(LoginIndex, QStringLiteral("登录"), false);
+    if (userEdit && pwdEdit) {
+        userEdit->setText(QStringLiteral("doctor"));
+        pwdEdit->setText(QStringLiteral("123456"));
+    }
+    QMetaObject::invokeMethod(m_loginPage, "onLoginClicked", Qt::DirectConnection);
+    QApplication::processEvents();
+    grab().save(outDir + QStringLiteral("/09_welcome_doctor.png"));
 
     // 各页记录数写进文本，便于确认数据是否真的取到了
     QFile rows(outDir + QStringLiteral("/rows.txt"));

@@ -10,12 +10,13 @@ DROP TABLE IF EXISTS Department;
 DROP TABLE IF EXISTS Patient;
 DROP TABLE IF EXISTS User;
 
--- 用户表：登录校验用
+-- 用户表：登录校验用，ROLE 区分权限（admin 管理员 / doctor 医生）
 CREATE TABLE User (
     ID          VARCHAR(32)  PRIMARY KEY,
     FULLNAME    VARCHAR(32)  NOT NULL,
     USERNAME    VARCHAR(32)  NOT NULL UNIQUE,
-    PASSWORD    VARCHAR(64)  NOT NULL
+    PASSWORD    VARCHAR(64)  NOT NULL,
+    ROLE        VARCHAR(16)  NOT NULL DEFAULT 'doctor'
 );
 
 -- 患者表
@@ -54,14 +55,14 @@ CREATE TABLE History (
     TIMESTAMP  VARCHAR(24)  NOT NULL
 );
 
-INSERT INTO User VALUES ('U001', '袁潮城', 'admin', '123456');
-INSERT INTO User VALUES ('U002', '李医生', 'doctor', '123456');
+INSERT INTO User VALUES ('U001', '袁潮城', 'admin', '123456', 'admin');
+INSERT INTO User VALUES ('U002', '李医生', 'doctor', '123456', 'doctor');
 
 INSERT INTO Department VALUES ('D01', '内科');
 INSERT INTO Department VALUES ('D02', '外科');
 INSERT INTO Department VALUES ('D03', '儿科');
-INSERT INTO Department VALUES ('D04', '骨科');
-INSERT INTO Department VALUES ('D05', '眼科');
+INSERT INTO Department VALUES ('D04', '脑科');
+INSERT INTO Department VALUES ('D05', '精神科');
 
 INSERT INTO Doctor VALUES ('DR01', 'E1001', '张伟', 'D01');
 INSERT INTO Doctor VALUES ('DR02', 'E1002', '王芳', 'D02');

@@ -3,7 +3,9 @@
 #include "dbhelper.h"
 #include "ui_loginpage.h"
 
+#include <QBoxLayout>
 #include <QInputDialog>
+#include <QLabel>
 #include <QMessageBox>
 #include <QSqlError>
 #include <QSqlQuery>
@@ -14,6 +16,15 @@ LoginPage::LoginPage(QWidget *parent)
     , ui(new Ui::LoginPage)
 {
     ui->setupUi(this);
+
+    // 标题下面补一行技术栈说明：既交代了本实验用的模块，也把标题和表单之间的空白填住
+    QLabel *subtitle = new QLabel(QStringLiteral("QtSQL · SQLite · View-Model"), this);
+    subtitle->setObjectName(QStringLiteral("labelSubtitle"));
+    subtitle->setAlignment(Qt::AlignCenter);
+    if (QBoxLayout *root = qobject_cast<QBoxLayout *>(layout())) {
+        const int titleIndex = root->indexOf(ui->labelTitle);
+        root->insertWidget(titleIndex + 1, subtitle);
+    }
 
     connect(ui->btnLogin, &QPushButton::clicked, this, &LoginPage::onLoginClicked);
     connect(ui->btnRegister, &QPushButton::clicked, this, &LoginPage::onRegisterClicked);
@@ -62,7 +73,7 @@ void LoginPage::onLoginClicked()
 
     QSqlQuery query(DbHelper::instance().database());
     query.prepare(QStringLiteral(
-        "SELECT ID, FULLNAME FROM User WHERE USERNAME = ? AND PASSWORD = ?"));
+        "SELECT ID, FULLNAME, ROLE FROM User WHERE USERNAME = ? AND PASSWORD = ?"));
     query.addBindValue(username);
     query.addBindValue(password);
 
@@ -82,8 +93,11 @@ void LoginPage::onLoginClicked()
 
     const QString userId = query.value(0).toString();
     const QString fullName = query.value(1).toString();
+    QString role = query.value(2).toString().trimmed().toLower();
+    if (role != QStringLiteral("admin"))
+        role = QStringLiteral("doctor");   // 库里写了别的值也按最低权限处理
     ui->editPassword->clear();
-    emit loginSucceeded(userId, fullName);
+    emit loginSucceeded(userId, fullName, role);
 }
 
 void LoginPage::onRegisterClicked()
@@ -129,11 +143,12 @@ void LoginPage::onRegisterClicked()
 
     QSqlQuery insert(DbHelper::instance().database());
     insert.prepare(QStringLiteral(
-        "INSERT INTO User (ID, FULLNAME, USERNAME, PASSWORD) VALUES (?, ?, ?, ?)"));
+        "INSERT INTO User (ID, FULLNAME, USERNAME, PASSWORD, ROLE) VALUES (?, ?, ?, ?, ?)"));
     insert.addBindValue(QUuid::createUuid().toString(QUuid::WithoutBraces).left(28));
     insert.addBindValue(fullName.trimmed());
     insert.addBindValue(username.trimmed());
     insert.addBindValue(password);
+    insert.addBindValue(QStringLiteral("doctor"));   // 自助注册的账号一律是医生角色
 
     if (!insert.exec()) {
         QMessageBox::critical(this, QStringLiteral("注册失败"), insert.lastError().text());
