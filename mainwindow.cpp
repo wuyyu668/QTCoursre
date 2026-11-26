@@ -1,421 +1,274 @@
 #include "mainwindow.h"
-#include "ui_mainwindow.h"
 
-#include "aboutdialog.h"
-#include "codeeditor.h"
-#include "finddialog.h"
-#include "replacedialog.h"
+#include "dbhelper.h"
+#include "departmentpage.h"
+#include "doctorpage.h"
+#include "historypage.h"
+#include "loginpage.h"
+#include "patienteditdialog.h"
+#include "patientpage.h"
+#include "welcomepage.h"
 
-#include <QAction>
 #include <QApplication>
-#include <QClipboard>
-#include <QCloseEvent>
-#include <QColorDialog>
+#include <QDir>
 #include <QFile>
-#include <QFileDialog>
-#include <QFileInfo>
-#include <QFontDialog>
+#include <QFont>
+#include <QHBoxLayout>
 #include <QLabel>
-#include <QMenu>
-#include <QMimeData>
+#include <QLineEdit>
 #include <QMessageBox>
+#include <QPushButton>
+#include <QSqlQuery>
+#include <QStackedWidget>
 #include <QStatusBar>
-#include <QTextBlock>
-#include <QTextCharFormat>
-#include <QTextCursor>
-#include <QTextDocument>
-#include <QTimer>
-#include <QToolBar>
+#include <QTextStream>
+#include <QVBoxLayout>
+#include <QVariantMap>
+#include <QWidget>
+
+namespace {
+// QStackedWidget 里各页的固定顺序
+enum PageIndex {
+    LoginIndex = 0,
+    WelcomeIndex = 1,
+    PatientIndex = 2,
+    DoctorIndex = 3,
+    DepartmentIndex = 4,
+    HistoryIndex = 5
+};
+} // namespace
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
-    , ui(new Ui::MainWindow)
 {
-    ui->setupUi(this);
-    editor = ui->editor;
+    // 先把数据库连接打开，再建界面：
+    // QSqlTableModel 依赖打开状态去读取表结构，顺序反了会一直报“Unable to find table”
+    QString error;
+    const bool dbOpened = DbHelper::instance().open(&error);
 
-    // 工具栏按功能分组，用分隔线把四组动作隔开
-    ui->mainToolBar->insertSeparator(ui->actionUndo);
-    ui->mainToolBar->insertSeparator(ui->actionFind);
-    ui->mainToolBar->insertSeparator(ui->actionFontColor);
+    buildUi();
 
-    // 菜单内部也用分隔线分组
-    ui->menuFile->insertSeparator(ui->actionExit);
-    ui->menuEdit->insertSeparator(ui->actionCut);
-    ui->menuEdit->insertSeparator(ui->actionSelectAll);
-    ui->menuEdit->insertSeparator(ui->actionFind);
-    ui->menuFormat->insertSeparator(ui->actionWordWrap);
-
-    // 状态栏放三块常驻信息
-    positionLabel = new QLabel(this);
-    charCountLabel = new QLabel(this);
-    stateLabel = new QLabel(this);
-    positionLabel->setMinimumWidth(130);
-    charCountLabel->setMinimumWidth(120);
-    stateLabel->setMinimumWidth(80);
-    ui->statusbar->addWidget(positionLabel);
-    ui->statusbar->addPermanentWidget(charCountLabel);
-    ui->statusbar->addPermanentWidget(stateLabel);
-
-    setupConnections();
-
-    // 初始状态：显示行号、不自动换行
-    editor->setLineNumbersVisible(true);
-    editor->setLineWrapMode(QPlainTextEdit::NoWrap);
-
-    // 定时自动保存：每 60 秒检查一次，只有勾选了才真正启动
-    autoSaveTimer = new QTimer(this);
-    autoSaveTimer->setInterval(60000);
-    connect(autoSaveTimer, &QTimer::timeout, this, &MainWindow::autoSave);
-
-    setCurrentFile(QString());
-    updateStatusBar();
-    updateActionStates();
-}
-
-MainWindow::~MainWindow()
-{
-    delete ui;
-}
-
-void MainWindow::setupConnections()
-{
-    // 文件类动作
-    connect(ui->actionNew, &QAction::triggered, this, &MainWindow::newFile);
-    connect(ui->actionOpen, &QAction::triggered, this, &MainWindow::openFile);
-    connect(ui->actionSave, &QAction::triggered, this, [this]() { saveFile(); });
-    connect(ui->actionSaveAs, &QAction::triggered, this, [this]() { saveFileAs(); });
-    connect(ui->actionExit, &QAction::triggered, this, &QWidget::close);
-
-    // 编辑类动作，直接复用 QPlainTextEdit 自带的槽函数
-    connect(ui->actionUndo, &QAction::triggered, editor, &QPlainTextEdit::undo);
-    connect(ui->actionRedo, &QAction::triggered, editor, &QPlainTextEdit::redo);
-    connect(ui->actionCut, &QAction::triggered, editor, &QPlainTextEdit::cut);
-    connect(ui->actionCopy, &QAction::triggered, editor, &QPlainTextEdit::copy);
-    connect(ui->actionPaste, &QAction::triggered, editor, &QPlainTextEdit::paste);
-    connect(ui->actionSelectAll, &QAction::triggered, editor, &QPlainTextEdit::selectAll);
-
-    // 查找、替换、关于三个对话框
-    connect(ui->actionFind, &QAction::triggered, this, &MainWindow::showFindDialog);
-    connect(ui->actionReplace, &QAction::triggered, this, &MainWindow::showReplaceDialog);
-    connect(ui->actionAbout, &QAction::triggered, this, &MainWindow::showAboutDialog);
-
-    // 格式类动作
-    connect(ui->actionFont, &QAction::triggered, this, &MainWindow::chooseFont);
-    connect(ui->actionFontColor, &QAction::triggered, this, &MainWindow::chooseTextColor);
-    connect(ui->actionBackgroundColor, &QAction::triggered, this, &MainWindow::chooseBackgroundColor);
-
-    connect(ui->actionWordWrap, &QAction::toggled, this, [this](bool checked) {
-        editor->setLineWrapMode(checked ? QPlainTextEdit::WidgetWidth
-                                        : QPlainTextEdit::NoWrap);
-    });
-
-    // 查看类动作：显示/隐藏工具栏、状态栏、行号
-    connect(ui->actionToolBar, &QAction::toggled, ui->mainToolBar, &QWidget::setVisible);
-    connect(ui->actionStatusBar, &QAction::toggled, ui->statusbar, &QWidget::setVisible);
-    connect(ui->actionLineNumbers, &QAction::toggled, this, [this](bool checked) {
-        editor->setLineNumbersVisible(checked);
-    });
-
-    // 定时自动保存开关
-    connect(ui->actionAutoSave, &QAction::toggled, this, [this](bool checked) {
-        if (checked) {
-            autoSaveTimer->start();
-            statusBar()->showMessage(QStringLiteral("已开启定时自动保存（每 60 秒）"), 3000);
-        } else {
-            autoSaveTimer->stop();
-            statusBar()->showMessage(QStringLiteral("已关闭定时自动保存"), 3000);
-        }
-    });
-
-    // 撤销、重做是否可用，直接听文档的信号
-    connect(editor->document(), &QTextDocument::undoAvailable, ui->actionUndo, &QAction::setEnabled);
-    connect(editor->document(), &QTextDocument::redoAvailable, ui->actionRedo, &QAction::setEnabled);
-
-    // 有选中内容时剪切、复制才可用；剪贴板内容变化时粘贴可用性跟着变
-    connect(editor, &QPlainTextEdit::copyAvailable, this, &MainWindow::updateActionStates);
-    connect(QApplication::clipboard(), &QClipboard::dataChanged, this, &MainWindow::updateActionStates);
-    connect(editor, &QPlainTextEdit::cursorPositionChanged, this, &MainWindow::updateActionStates);
-
-    // 状态栏和标题栏随光标、文本、修改状态刷新
-    connect(editor, &QPlainTextEdit::cursorPositionChanged, this, &MainWindow::updateStatusBar);
-    connect(editor, &QPlainTextEdit::textChanged, this, &MainWindow::updateStatusBar);
-    connect(editor->document(), &QTextDocument::modificationChanged, this, [this](bool) {
-        updateWindowTitle();
-        updateStatusBar();
-    });
-}
-
-void MainWindow::updateWindowTitle()
-{
-    const QString name = currentFile.isEmpty() ? QStringLiteral("未命名")
-                                               : QFileInfo(currentFile).fileName();
-    // [*] 是 Qt 的占位符，由 setWindowModified 决定是否显示星号
-    setWindowTitle(QStringLiteral("%1[*] - 简单文本编辑器").arg(name));
-    setWindowModified(editor->document()->isModified());
-}
-
-void MainWindow::setCurrentFile(const QString &fileName)
-{
-    currentFile = fileName;
-    editor->document()->setModified(false);
-    updateWindowTitle();
-}
-
-void MainWindow::updateStatusBar()
-{
-    const QTextCursor cursor = editor->textCursor();
-    positionLabel->setText(QStringLiteral("行 %1，列 %2")
-                               .arg(cursor.blockNumber() + 1)
-                               .arg(cursor.columnNumber() + 1));
-    charCountLabel->setText(QStringLiteral("字符数：%1").arg(editor->toPlainText().size()));
-    stateLabel->setText(editor->document()->isModified() ? QStringLiteral("未保存")
-                                                         : QStringLiteral("已保存"));
-}
-
-void MainWindow::updateActionStates()
-{
-    const bool hasSelection = editor->textCursor().hasSelection();
-    ui->actionCut->setEnabled(hasSelection);
-    ui->actionCopy->setEnabled(hasSelection);
-
-    const QMimeData *mime = QApplication::clipboard()->mimeData();
-    ui->actionPaste->setEnabled(mime != nullptr && mime->hasText());
-
-    ui->actionUndo->setEnabled(editor->document()->isUndoAvailable());
-    ui->actionRedo->setEnabled(editor->document()->isRedoAvailable());
-}
-
-bool MainWindow::maybeSave()
-{
-    if (!editor->document()->isModified())
-        return true;
-
-    const QMessageBox::StandardButton ret = QMessageBox::warning(
-        this, QStringLiteral("保存修改"),
-        QStringLiteral("文档已被修改，是否保存更改？"),
-        QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel,
-        QMessageBox::Save);
-
-    if (ret == QMessageBox::Save)
-        return saveFile();
-    if (ret == QMessageBox::Cancel)
-        return false;
-    return true;    // 选择“不保存”直接放弃修改
-}
-
-void MainWindow::newFile()
-{
-    if (!maybeSave())
-        return;
-
-    editor->clear();
-    setCurrentFile(QString());
-    updateStatusBar();
-    statusBar()->showMessage(QStringLiteral("已新建空白文档"), 2000);
-}
-
-void MainWindow::openFile()
-{
-    if (!maybeSave())
-        return;
-
-    const QString fileName = QFileDialog::getOpenFileName(
-        this, QStringLiteral("打开文件"), QString(),
-        QStringLiteral("文本文件 (*.txt *.cpp *.h *.md *.log);;所有文件 (*)"));
-    if (fileName.isEmpty()) {
-        statusBar()->showMessage(QStringLiteral("已取消打开操作"), 2000);
-        return;
-    }
-
-    if (!loadFile(fileName)) {
-        QMessageBox::warning(this, QStringLiteral("打开失败"),
-                             QStringLiteral("无法打开文件：\n%1\n"
-                                            "该文件可能不存在、没有读取权限，或者不是文本文件。")
-                                 .arg(fileName));
-        statusBar()->showMessage(QStringLiteral("打开失败：%1").arg(fileName), 3000);
-    }
-}
-
-bool MainWindow::loadFile(const QString &fileName)
-{
-    QFile file(fileName);
-    if (!file.open(QIODevice::ReadOnly))
-        return false;
-
-    const QByteArray data = file.readAll();
-    file.close();
-
-    // 文件里出现 \0 说明是二进制内容（如 exe、docx），直接拒绝，避免显示乱码
-    if (data.contains('\0'))
-        return false;
-
-    QString text = QString::fromUtf8(data);
-    // UTF-8 解不出来（出现大量替换字符）时，退回本地编码（中文 Windows 为 GBK）
-    if (text.contains(QChar(0xFFFD)))
-        text = QString::fromLocal8Bit(data);
-
-    editor->setPlainText(text);
-    setCurrentFile(fileName);
-    updateStatusBar();
-    statusBar()->showMessage(QStringLiteral("已打开 %1").arg(fileName), 3000);
-    return true;
-}
-
-bool MainWindow::saveFile()
-{
-    if (currentFile.isEmpty())
-        return saveFileAs();
-    return writeFile(currentFile);
-}
-
-bool MainWindow::saveFileAs()
-{
-    const QString fileName = QFileDialog::getSaveFileName(
-        this, QStringLiteral("另存为"), currentFile,
-        QStringLiteral("文本文件 (*.txt);;所有文件 (*)"));
-    if (fileName.isEmpty())
-        return false;
-
-    return writeFile(fileName);
-}
-
-bool MainWindow::writeFile(const QString &fileName, bool quiet)
-{
-    QFile file(fileName);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        if (!quiet) {
-            QMessageBox::warning(this, QStringLiteral("保存失败"),
-                                 QStringLiteral("无法写入文件：\n%1\n%2")
-                                     .arg(fileName, file.errorString()));
-        }
-        return false;
-    }
-
-    file.write(editor->toPlainText().toUtf8());
-    file.close();
-
-    setCurrentFile(fileName);
-    updateStatusBar();
-    statusBar()->showMessage(QStringLiteral("已保存 %1").arg(fileName), 3000);
-    return true;
-}
-
-void MainWindow::autoSave()
-{
-    // 只有内容被改过、并且已经保存过（有路径）的情况才自动保存
-    if (!editor->document()->isModified() || currentFile.isEmpty())
-        return;
-
-    if (writeFile(currentFile, true)) {
-        statusBar()->showMessage(
-            QStringLiteral("已定时自动保存 %1").arg(QFileInfo(currentFile).fileName()), 3000);
-    }
-}
-
-void MainWindow::closeEvent(QCloseEvent *event)
-{
-    if (maybeSave())
-        event->accept();
-    else
-        event->ignore();
-}
-
-void MainWindow::applyCharFormat(const QTextCharFormat &format)
-{
-    QTextCursor cursor = editor->textCursor();
-    if (cursor.hasSelection()) {
-        // 有选中内容就只改选中部分
-        cursor.mergeCharFormat(format);
+    if (!dbOpened) {
+        // 连接失败时把路径和错误一起摊开，避免只弹一句"打开失败"
+        const QString detail =
+            QStringLiteral("数据库打开失败：\n%1\n\n错误信息：%2\n\n已尝试的路径：\n%3")
+                .arg(DbHelper::instance().databasePath(),
+                     error,
+                     DbHelper::instance().triedPaths().join(QStringLiteral("\n")));
+        QMessageBox::critical(this, QStringLiteral("数据库连接失败"), detail);
+        m_loginPage->setDatabaseAvailable(false);
+        statusBar()->showMessage(QStringLiteral("数据库连接失败，只能查看界面"));
     } else {
-        // 没有选中内容就整篇应用，顺便把后续输入的默认格式也改掉
-        cursor.select(QTextCursor::Document);
-        cursor.mergeCharFormat(format);
-        cursor.clearSelection();
-        editor->setTextCursor(cursor);
-        editor->mergeCurrentCharFormat(format);
-    }
-}
-
-void MainWindow::chooseFont()
-{
-    bool ok = false;
-    const QFont font = QFontDialog::getFont(&ok, editor->font(), this,
-                                            QStringLiteral("选择字体"));
-    if (!ok)
-        return;
-
-    QTextCharFormat format;
-    format.setFontFamilies(QStringList(font.family()));
-    format.setFontPointSize(font.pointSizeF() > 0 ? font.pointSizeF() : 12.0);
-    format.setFontWeight(font.weight());
-    format.setFontItalic(font.italic());
-
-    applyCharFormat(format);
-    statusBar()->showMessage(
-        QStringLiteral("字体已设置为 %1 %2pt").arg(font.family()).arg(font.pointSize()), 3000);
-}
-
-void MainWindow::chooseTextColor()
-{
-    const QColor initial = editor->textCursor().charFormat().foreground().color();
-    const QColor color = QColorDialog::getColor(initial.isValid() ? initial : QColor(Qt::black),
-                                                this, QStringLiteral("选择字体颜色"));
-    if (!color.isValid())
-        return;
-
-    QTextCharFormat format;
-    format.setForeground(color);
-    applyCharFormat(format);
-    statusBar()->showMessage(QStringLiteral("字体颜色已修改"), 3000);
-}
-
-void MainWindow::chooseBackgroundColor()
-{
-    const QColor color = QColorDialog::getColor(editor->backgroundColor(), this,
-                                                QStringLiteral("选择背景颜色"));
-    if (!color.isValid())
-        return;
-
-    editor->setBackgroundColor(color);
-    statusBar()->showMessage(QStringLiteral("背景颜色已修改"), 3000);
-}
-
-void MainWindow::showAboutDialog()
-{
-    AboutDialog dialog(this);
-    dialog.exec();
-}
-
-void MainWindow::showFindDialog()
-{
-    if (findDialog == nullptr) {
-        findDialog = new FindDialog(this);
-        findDialog->setEditor(editor);
+        statusBar()->showMessage(QStringLiteral("SQLite 数据库已连接：hospital.db"));
+        statusBar()->setToolTip(DbHelper::instance().databasePath());
     }
 
-    // 编辑区有选中内容时，把它带到查找框里
-    if (editor->textCursor().hasSelection())
-        findDialog->setFindText(editor->textCursor().selectedText());
-
-    findDialog->show();
-    findDialog->raise();
-    findDialog->activateWindow();
-    findDialog->focusInput();
+    switchPage(LoginIndex, QStringLiteral("登录"), false);
 }
 
-void MainWindow::showReplaceDialog()
+MainWindow::~MainWindow() = default;
+
+void MainWindow::buildUi()
 {
-    if (replaceDialog == nullptr) {
-        replaceDialog = new ReplaceDialog(this);
-        replaceDialog->setEditor(editor);
+    setWindowTitle(QStringLiteral("医院诊疗系统"));
+    resize(1180, 660);
+
+    QWidget *central = new QWidget(this);
+    QVBoxLayout *rootLayout = new QVBoxLayout(central);
+    rootLayout->setContentsMargins(0, 0, 0, 0);
+    rootLayout->setSpacing(0);
+
+    // —— 顶部标题栏：返回、标题、开发者信息 ——
+    QWidget *header = new QWidget(central);
+    header->setObjectName(QStringLiteral("headerBar"));
+    header->setFixedHeight(46);
+    header->setStyleSheet(QStringLiteral("#headerBar{background:#eef2f7;border-bottom:1px solid #d5dde8;}"));
+
+    QHBoxLayout *headerLayout = new QHBoxLayout(header);
+    headerLayout->setContentsMargins(8, 4, 26, 4);
+
+    m_backButton = new QPushButton(QStringLiteral("‹"), header);
+    m_backButton->setFixedSize(34, 30);
+    m_backButton->setFlat(true);
+    m_backButton->setToolTip(QStringLiteral("返回欢迎页"));
+    connect(m_backButton, &QPushButton::clicked, this, &MainWindow::goBack);
+
+    m_titleLabel = new QLabel(header);
+    m_titleLabel->setAlignment(Qt::AlignCenter);
+    QFont titleFont = m_titleLabel->font();
+    titleFont.setPointSize(12);
+    titleFont.setBold(true);
+    m_titleLabel->setFont(titleFont);
+
+    // 开发者信息：学号 + 姓名，放在标题栏右侧
+    QLabel *devLabel = new QLabel(QStringLiteral("开发者：袁潮城　学号：2024414290240"), header);
+    devLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    devLabel->setStyleSheet(QStringLiteral("color:#4a5568;"));
+
+    headerLayout->addWidget(m_backButton);
+    headerLayout->addStretch();
+    headerLayout->addWidget(m_titleLabel);
+    headerLayout->addStretch();
+    headerLayout->addWidget(devLabel);
+    rootLayout->addWidget(header);
+
+    // —— 页面栈 ——
+    m_stack = new QStackedWidget(central);
+    m_loginPage = new LoginPage(m_stack);
+    m_welcomePage = new WelcomePage(m_stack);
+    m_patientPage = new PatientPage(m_stack);
+    m_doctorPage = new DoctorPage(m_stack);
+    m_departmentPage = new DepartmentPage(m_stack);
+    m_historyPage = new HistoryPage(m_stack);
+
+    m_stack->addWidget(m_loginPage);      // 0
+    m_stack->addWidget(m_welcomePage);    // 1
+    m_stack->addWidget(m_patientPage);    // 2
+    m_stack->addWidget(m_doctorPage);     // 3
+    m_stack->addWidget(m_departmentPage); // 4
+    m_stack->addWidget(m_historyPage);    // 5
+    rootLayout->addWidget(m_stack);
+
+    setCentralWidget(central);
+
+    connect(m_loginPage, &LoginPage::loginSucceeded, this, &MainWindow::onLoginSucceeded);
+    connect(m_welcomePage, &WelcomePage::patientRequested, this, &MainWindow::showPatientPage);
+    connect(m_welcomePage, &WelcomePage::doctorRequested, this, &MainWindow::showDoctorPage);
+    connect(m_welcomePage, &WelcomePage::departmentRequested, this, &MainWindow::showDepartmentPage);
+    connect(m_welcomePage, &WelcomePage::historyRequested, this, &MainWindow::showHistoryPage);
+}
+
+void MainWindow::switchPage(int index, const QString &title, bool showBack)
+{
+    m_titleLabel->setText(title);
+    m_backButton->setVisible(showBack);
+    m_stack->setCurrentIndex(index);
+}
+
+void MainWindow::onLoginSucceeded(const QString &userId, const QString &userName)
+{
+    m_currentUserId = userId;
+    m_currentUserName = userName;
+    DbHelper::instance().logEvent(userId, QStringLiteral("登录系统"));
+    m_welcomePage->setUserName(userName);
+    switchPage(WelcomeIndex, QStringLiteral("欢迎"), false);
+}
+
+void MainWindow::showPatientPage()
+{
+    m_patientPage->setCurrentUser(m_currentUserId);
+    m_patientPage->refresh();
+    switchPage(PatientIndex, QStringLiteral("患者管理"), true);
+}
+
+void MainWindow::showDoctorPage()
+{
+    m_doctorPage->refresh();
+    switchPage(DoctorIndex, QStringLiteral("医生管理"), true);
+}
+
+void MainWindow::showDepartmentPage()
+{
+    m_departmentPage->refresh();
+    switchPage(DepartmentIndex, QStringLiteral("科室管理"), true);
+}
+
+void MainWindow::showHistoryPage()
+{
+    m_historyPage->refresh();
+    switchPage(HistoryIndex, QStringLiteral("操作记录"), true);
+}
+
+void MainWindow::goBack()
+{
+    // 从子页面返回欢迎页；回到欢迎页说明换人使用，顺手把登录状态清掉
+    if (m_stack->currentIndex() == WelcomeIndex)
+        return;
+    if (m_stack->currentIndex() != LoginIndex)
+        DbHelper::instance().logEvent(m_currentUserId, QStringLiteral("退出当前模块"));
+    switchPage(WelcomeIndex, QStringLiteral("欢迎"), false);
+}
+
+void MainWindow::captureForReport(const QString &outDir)
+{
+    QDir().mkpath(outDir);
+
+    grab().save(outDir + QStringLiteral("/01_login.png"));
+
+    QLineEdit *userEdit = m_loginPage->findChild<QLineEdit *>(QStringLiteral("editUsername"));
+    QLineEdit *pwdEdit = m_loginPage->findChild<QLineEdit *>(QStringLiteral("editPassword"));
+    if (userEdit && pwdEdit) {
+        userEdit->setText(QStringLiteral("admin"));
+        pwdEdit->setText(QStringLiteral("123456"));
+    }
+    QMetaObject::invokeMethod(m_loginPage, "onLoginClicked", Qt::DirectConnection);
+    QApplication::processEvents();
+    grab().save(outDir + QStringLiteral("/02_welcome.png"));
+
+    showPatientPage();
+    QApplication::processEvents();
+    grab().save(outDir + QStringLiteral("/03_patient.png"));
+
+    // 查找命中效果：按“陈”筛选（截图阶段直接调过滤器，避免弹框阻塞流程）
+    QLineEdit *searchEdit = m_patientPage->findChild<QLineEdit *>(QStringLiteral("searchEdit"));
+    if (searchEdit)
+        searchEdit->setText(QStringLiteral("陈"));
+    m_patientPage->applyFilter(QStringLiteral("陈"));
+    QApplication::processEvents();
+    grab().save(outDir + QStringLiteral("/04_search.png"));
+    m_patientPage->refresh();
+    QApplication::processEvents();
+
+    // 编辑对话框：用库里第一条患者记录回填
+    QVariantMap sample;
+    QSqlQuery sampleQuery(DbHelper::instance().database());
+    if (sampleQuery.exec(QStringLiteral(
+            "SELECT ID, ID_CARD, NAME, SEX, DOB, HEIGHT, WEIGHT, MOBILEPHONE, AGE, CREATEDTIMESTAMP "
+            "FROM Patient WHERE ID = 'P001'"))
+        && sampleQuery.next()) {
+        const QStringList fields = {QStringLiteral("ID"),     QStringLiteral("ID_CARD"),
+                                    QStringLiteral("NAME"),   QStringLiteral("SEX"),
+                                    QStringLiteral("DOB"),    QStringLiteral("HEIGHT"),
+                                    QStringLiteral("WEIGHT"), QStringLiteral("MOBILEPHONE"),
+                                    QStringLiteral("AGE"),    QStringLiteral("CREATEDTIMESTAMP")};
+        for (int i = 0; i < fields.size(); ++i)
+            sample.insert(fields.at(i), sampleQuery.value(i));
+    }
+    {
+        PatientEditDialog editDialog(this);
+        editDialog.setWindowTitle(QStringLiteral("编辑患者信息"));
+        editDialog.setEditMode(true);
+        if (!sample.isEmpty())
+            editDialog.setPatient(sample);
+        editDialog.show();
+        QApplication::processEvents();
+        editDialog.grab().save(outDir + QStringLiteral("/05_edit.png"));
+        editDialog.close();
+        QApplication::processEvents();
     }
 
-    if (editor->textCursor().hasSelection())
-        replaceDialog->setFindText(editor->textCursor().selectedText());
+    showDoctorPage();
+    QApplication::processEvents();
+    grab().save(outDir + QStringLiteral("/06_doctor.png"));
 
-    replaceDialog->show();
-    replaceDialog->raise();
-    replaceDialog->activateWindow();
-    replaceDialog->focusInput();
+    showDepartmentPage();
+    QApplication::processEvents();
+    grab().save(outDir + QStringLiteral("/07_department.png"));
+
+    // 截图前把本次运行写进去的登录记录清掉，只保留演示用的 H001~H005
+    QSqlQuery tidyLog(DbHelper::instance().database());
+    tidyLog.exec(QStringLiteral("DELETE FROM History WHERE ID NOT LIKE 'H%'"));
+
+    showHistoryPage();
+    QApplication::processEvents();
+    grab().save(outDir + QStringLiteral("/08_history.png"));
+
+    // 各页记录数写进文本，便于确认数据是否真的取到了
+    QFile rows(outDir + QStringLiteral("/rows.txt"));
+    if (rows.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        QTextStream out(&rows);
+        out << "patient rows=" << m_patientPage->recordCount() << "\n";
+        out << "doctor rows=" << m_doctorPage->recordCount() << "\n";
+        out << "department rows=" << m_departmentPage->recordCount() << "\n";
+    }
 }

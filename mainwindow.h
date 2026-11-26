@@ -4,21 +4,17 @@
 #include <QMainWindow>
 #include <QString>
 
-class QCloseEvent;
 class QLabel;
-class QTimer;
-class QTextCharFormat;
-class CodeEditor;
-class FindDialog;
-class ReplaceDialog;
+class QPushButton;
+class QStackedWidget;
+class LoginPage;
+class WelcomePage;
+class PatientPage;
+class DoctorPage;
+class DepartmentPage;
+class HistoryPage;
 
-QT_BEGIN_NAMESPACE
-namespace Ui {
-class MainWindow;
-}
-QT_END_NAMESPACE
-
-// 主窗口：负责菜单、工具栏、编辑区和各个对话框之间的协调
+// 主窗口：只负责页面的装配和切换，业务逻辑都放在各个页面类里
 class MainWindow : public QMainWindow
 {
     Q_OBJECT
@@ -27,47 +23,34 @@ public:
     explicit MainWindow(QWidget *parent = nullptr);
     ~MainWindow() override;
 
-protected:
-    // 关闭窗口前检查未保存的修改
-    void closeEvent(QCloseEvent *event) override;
+    // 实训截图辅助：按固定顺序走一遍界面并把窗口存成 PNG（由环境变量 TEST3_CAPTURE 触发）
+    void captureForReport(const QString &outDir);
 
 private slots:
-    void newFile();
-    void openFile();
-    void showAboutDialog();
-    void showFindDialog();
-    void showReplaceDialog();
-    void chooseFont();
-    void chooseTextColor();
-    void chooseBackgroundColor();
-    void updateStatusBar();
-    void updateActionStates();
-    void updateWindowTitle();
-    void autoSave();
+    void onLoginSucceeded(const QString &userId, const QString &userName);
+    void showPatientPage();
+    void showDoctorPage();
+    void showDepartmentPage();
+    void showHistoryPage();
+    void goBack();
 
 private:
-    bool saveFile();
-    bool saveFileAs();
-    bool maybeSave();                                   // 有修改时询问是否保存
-    bool loadFile(const QString &fileName);
-    bool writeFile(const QString &fileName, bool quiet = false);
-    void setCurrentFile(const QString &fileName);
-    void setupConnections();
-    void applyCharFormat(const QTextCharFormat &format); // 选中则改选中，否则改全篇
+    void buildUi();
+    void switchPage(int index, const QString &title, bool showBack);
 
-    Ui::MainWindow *ui;
-    CodeEditor *editor = nullptr;
+    QStackedWidget *m_stack = nullptr;
+    QLabel *m_titleLabel = nullptr;
+    QPushButton *m_backButton = nullptr;
 
-    // 状态栏上的三块信息
-    QLabel *positionLabel = nullptr;     // 行、列
-    QLabel *charCountLabel = nullptr;    // 字符数
-    QLabel *stateLabel = nullptr;        // 已保存 / 未保存
+    LoginPage *m_loginPage = nullptr;
+    WelcomePage *m_welcomePage = nullptr;
+    PatientPage *m_patientPage = nullptr;
+    DoctorPage *m_doctorPage = nullptr;
+    DepartmentPage *m_departmentPage = nullptr;
+    HistoryPage *m_historyPage = nullptr;
 
-    QString currentFile;                 // 当前文件完整路径，空表示未命名
-
-    FindDialog *findDialog = nullptr;
-    ReplaceDialog *replaceDialog = nullptr;
-    QTimer *autoSaveTimer = nullptr;     // 定时自动保存
+    QString m_currentUserId;
+    QString m_currentUserName;
 };
 
 #endif // MAINWINDOW_H
